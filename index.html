@@ -2209,11 +2209,10 @@ function filterCollectionsTxns() {
 // Helper: check if a Hubspot event passes current TL filter
 function _eventPassesTlFilter(e) {
     if (state.tl === 'all') return true;
-    // Check if the setter belongs to this TL
-    const tlSetters = new Set(RAW.setters.filter(s => s.tl === state.tl).map(s => s.name));
-    // Date-aware closer check
-    const closerTl = getCloserTL(e.closer, e.date);
-    return tlSetters.has(e.setter) || closerTl === state.tl;
+    // Attribute the event to a TL by the CLOSER's team only.
+    // (Bookings/CC/PDS/OLS all belong to the closer's pod. The old "setter OR closer"
+    //  rule double-counted events where a setter and closer were in different pods.)
+    return getCloserTL(e.closer, e.date) === state.tl;
 }
 
 function filterPddEvents() {
