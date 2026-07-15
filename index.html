@@ -895,8 +895,10 @@ const ACTIVE_CLOSERS_SET = new Set(ACTIVE_CLOSERS);
 
 // TL → closers mapping
 const TL_TO_CLOSERS = {
-    "Rishabh Jadon": ["Akash Sehta", "Aniket Jindal", "Garima Lohani", "Jan Brenjo Lupo", "Priyo Barik", "Rishabh Jadon", "Rohit Digari", "Sakshi Dev", "Sheetal Singh", "Sarthak Singh", "Vipul Jain"],
-    "Muskan Dua": ["Ananya Jaiswal", "Bhaavya Jain", "Muskan Dua", "Preetpal Singh", "Rhythm .", "Riddhi Sinha"]
+    // Note: Shrey Goel, Vaibhav Bohra and Bhumika Chauhan have left the company, but their
+    // past bookings/CC/PDS/OLS/sales still belong to the team they worked under.
+    "Rishabh Jadon": ["Akash Sehta", "Aniket Jindal", "Garima Lohani", "Jan Brenjo Lupo", "Priyo Barik", "Rishabh Jadon", "Rohit Digari", "Sakshi Dev", "Sheetal Singh", "Sarthak Singh", "Vipul Jain", "Shrey Goel"],
+    "Muskan Dua": ["Ananya Jaiswal", "Bhaavya Jain", "Muskan Dua", "Preetpal Singh", "Rhythm .", "Riddhi Sinha", "Vaibhav Bohra", "Bhumika Chauhan"]
 };
 
 // Closer transfers — date-aware TL assignment
@@ -1766,12 +1768,25 @@ async function loadLiveData(silent) {
         const hubspotPds = parseHubspotPds(hubspotPdsRows, settersSet, ACTIVE_CLOSERS_SET);
         const hubspotCs = parseHubspotCs(hubspotCsRows);
         const hubspotCc = parseHubspotCc(hubspotCcRows);
+
+        // ── SOURCE RULE (applies everywhere, every tab) ────────────────────────────
+        // For every DATE present in a Hubspot tab, that tab is the source of truth for
+        // that stage — a person with no row on that date counts 0.
+        // For dates the Hubspot tab does NOT cover, fall back to the CRM columns
+        // (Setter Call & CRM Metric for setters, Closer CRM Metric for closers).
+        const hsDates = {
+            bookings: new Set(hubspotCs.events.map(e => e.date)),
+            cc:       new Set(hubspotCc.events.map(e => e.date)),
+            pdd:      new Set(hubspotPds.events.map(e => e.date)),
+            ols:      new Set(hubspotOls.events.map(e => e.date))
+        };
         
         // Inject Hubspot OLS counts into setter & closer daily records
         // For setter records: lookup ols by setter+date
         for (const rec of setterCrm.records) {
             const key = rec.setter + '|' + rec.date;
-            rec.ols = hubspotOls.setter[key] || 0;
+            // Date covered by Hubspot OLS → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.ols.has(rec.date)) rec.ols = hubspotOls.setter[key] || 0;
         }
         // Add new setter records for (setter,date) pairs that exist in Hubspot OLS but not Setter CRM
         const existingSetterKeys = new Set(setterCrm.records.map(r => r.setter + '|' + r.date));
@@ -1793,7 +1808,8 @@ async function loadLiveData(silent) {
         // For closer records: same approach
         for (const rec of closerCrm) {
             const key = rec.closer + '|' + rec.date;
-            rec.ols = hubspotOls.closer[key] || 0;
+            // Date covered by Hubspot OLS → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.ols.has(rec.date)) rec.ols = hubspotOls.closer[key] || 0;
         }
         const existingCloserKeys = new Set(closerCrm.map(r => r.closer + '|' + r.date));
         for (const key of Object.keys(hubspotOls.closer)) {
@@ -1814,9 +1830,8 @@ async function loadLiveData(silent) {
         // Same pattern as OLS: override the CRM-aggregated PDD with Hubspot PDS truth
         for (const rec of setterCrm.records) {
             const key = rec.setter + '|' + rec.date;
-            if (hubspotPds.setter[key] !== undefined) {
-                rec.pdd = hubspotPds.setter[key];
-            }
+            // Date covered by Hubspot PDS → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.pdd.has(rec.date)) rec.pdd = hubspotPds.setter[key] || 0;
         }
         // Add new setter records for (setter,date) pairs in Hubspot PDS but not Setter CRM
         const existingSetterKeysPds = new Set(setterCrm.records.map(r => r.setter + '|' + r.date));
@@ -1838,9 +1853,8 @@ async function loadLiveData(silent) {
         // For closer records
         for (const rec of closerCrm) {
             const key = rec.closer + '|' + rec.date;
-            if (hubspotPds.closer[key] !== undefined) {
-                rec.pdd = hubspotPds.closer[key];
-            }
+            // Date covered by Hubspot PDS → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.pdd.has(rec.date)) rec.pdd = hubspotPds.closer[key] || 0;
         }
         const existingCloserKeysPds = new Set(closerCrm.map(r => r.closer + '|' + r.date));
         for (const key of Object.keys(hubspotPds.closer)) {
@@ -1860,9 +1874,8 @@ async function loadLiveData(silent) {
         // Inject Hubspot CS (Bookings) counts into setter & closer daily records
         for (const rec of setterCrm.records) {
             const key = rec.setter + '|' + rec.date;
-            if (hubspotCs.setter[key] !== undefined) {
-                rec.bookings = hubspotCs.setter[key];
-            }
+            // Date covered by Hubspot CS → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.bookings.has(rec.date)) rec.bookings = hubspotCs.setter[key] || 0;
         }
         const existingSetterKeysCs = new Set(setterCrm.records.map(r => r.setter + '|' + r.date));
         for (const key of Object.keys(hubspotCs.setter)) {
@@ -1880,9 +1893,8 @@ async function loadLiveData(silent) {
         }
         for (const rec of closerCrm) {
             const key = rec.closer + '|' + rec.date;
-            if (hubspotCs.closer[key] !== undefined) {
-                rec.bookings = hubspotCs.closer[key];
-            }
+            // Date covered by Hubspot CS → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.bookings.has(rec.date)) rec.bookings = hubspotCs.closer[key] || 0;
         }
         const existingCloserKeysCs = new Set(closerCrm.map(r => r.closer + '|' + r.date));
         for (const key of Object.keys(hubspotCs.closer)) {
@@ -1901,9 +1913,8 @@ async function loadLiveData(silent) {
         // Inject Hubspot CC (Show-up/CC) counts into setter & closer daily records
         for (const rec of setterCrm.records) {
             const key = rec.setter + '|' + rec.date;
-            if (hubspotCc.setter[key] !== undefined) {
-                rec.cc = hubspotCc.setter[key];
-            }
+            // Date covered by Hubspot CC → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.cc.has(rec.date)) rec.cc = hubspotCc.setter[key] || 0;
         }
         const existingSetterKeysCc = new Set(setterCrm.records.map(r => r.setter + '|' + r.date));
         for (const key of Object.keys(hubspotCc.setter)) {
@@ -1921,9 +1932,8 @@ async function loadLiveData(silent) {
         }
         for (const rec of closerCrm) {
             const key = rec.closer + '|' + rec.date;
-            if (hubspotCc.closer[key] !== undefined) {
-                rec.cc = hubspotCc.closer[key];
-            }
+            // Date covered by Hubspot CC → Hubspot wins (no row = 0). Else keep CRM.
+            if (hsDates.cc.has(rec.date)) rec.cc = hubspotCc.closer[key] || 0;
         }
         const existingCloserKeysCc = new Set(closerCrm.map(r => r.closer + '|' + r.date));
         for (const key of Object.keys(hubspotCc.closer)) {
@@ -1955,6 +1965,7 @@ async function loadLiveData(silent) {
             _csEvents: hubspotCs.events,
             _ccEvents: hubspotCc.events,
             _olsEvents: hubspotOls.events,
+            _hsDates: hsDates,
             _meta: {
                 totalSales: salesTxns.length,
                 totalRevenue: salesTxns.reduce((a, t) => a + t.amount, 0),
@@ -2291,6 +2302,30 @@ function periodLabel() {
     let label = MONTH_NAMES[parseInt(mo)] + ' ' + yr;
     if (state.week !== 'all') label += ' · W' + state.week;
     return label;
+}
+
+// ── THE ONE FUNNEL RULE, used by every tab ────────────────────────────────────
+// stage: 'bookings' | 'cc' | 'pdd' | 'ols'
+// Returns the total under the CURRENT filters:
+//   Hubspot events, for every date the Hubspot tab covers
+// + CRM column values, only for dates the Hubspot tab does NOT cover
+// Records already hold Hubspot values on covered dates (see buildAggregates), so we
+// take the CRM part strictly from records whose date the Hubspot tab is missing.
+function funnelTotal(stage) {
+    const hsDates = (RAW && RAW._hsDates && RAW._hsDates[stage]) || new Set();
+    let hs = 0;
+    if (stage === 'bookings') hs = filterBookingEvents().length;
+    else if (stage === 'cc') hs = filterCcEvents().length;
+    else if (stage === 'pdd') hs = filterPddEvents().length;
+    else if (stage === 'ols') hs = filterOlsEvents().length;
+    // OLS only exists as a CRM column on the Closer CRM tab; the others on Setter CRM.
+    const rows = (stage === 'ols') ? filterCloserDaily() : filterSetterDaily();
+    let crm = 0;
+    for (const r of rows) {
+        if (hsDates.has(r.date)) continue;   // Hubspot covers this date → already counted
+        crm += (r[stage] || 0);
+    }
+    return hs + crm;
 }
 
 function aggregate(rows, key) {
@@ -2780,14 +2815,10 @@ function renderOverview() {
     // (respecting all active filters), exactly like the Daily / Setter / Closer tabs do.
     // Without this, the Overview summed per-person records and silently differed by the
     // few events that have no setter attached.
-    const _ovBook = filterBookingEvents().length;
-    const _ovCc   = filterCcEvents().length;
-    const _ovPdd  = filterPddEvents().length;
-    const _ovOls  = filterOlsEvents().length;
-    if (_ovBook > 0) bookings = _ovBook;
-    if (_ovCc   > 0) cc = _ovCc;
-    if (_ovPdd  > 0) pdd = _ovPdd;
-    if (_ovOls  > 0) ols = _ovOls;
+    bookings = funnelTotal('bookings');
+    cc       = funnelTotal('cc');
+    pdd      = funnelTotal('pdd');
+    ols      = funnelTotal('ols');
     
     const teamCalls = calls, teamConn = conn, teamCallsTgt = callsTgt;
     const teamBooking = bookings, teamCC = cc, teamPDD = pdd, teamOLS = ols, teamSale = sale;
@@ -2936,14 +2967,10 @@ function renderDailyBookings() {
     }), { booking: 0, cc: 0, pdd: 0, ols: 0, sale: 0 });
     
     // Override Bookings, CC, PDD with Hubspot source of truth
-    const hubspotBookingCount = filterBookingEvents().length;
-    const hubspotCcCount = filterCcEvents().length;
-    const hubspotPddCount = filterPddEvents().length;
-    if (hubspotBookingCount > 0) totals.booking = hubspotBookingCount;
-    if (hubspotCcCount > 0) totals.cc = hubspotCcCount;
-    if (hubspotPddCount > 0) totals.pdd = hubspotPddCount;
-    const hubspotOlsCount = filterOlsEvents().length;
-    if (hubspotOlsCount > 0) totals.ols = hubspotOlsCount;
+    totals.booking = funnelTotal('bookings');
+    totals.cc  = funnelTotal('cc');
+    totals.pdd = funnelTotal('pdd');
+    totals.ols = funnelTotal('ols');
     
     const showPct = totals.booking ? (totals.cc / totals.booking * 100) : 0;
     const pddSalePct = totals.pdd ? (totals.sale / totals.pdd * 100) : 0;
@@ -3033,14 +3060,10 @@ function renderSetterActivity() {
     }), { calls: 0, bookings: 0, cc: 0, pdd: 0, sales: 0, talkHrs: 0 });
     
     // Override Bookings, CC, PDD with Hubspot source of truth
-    const hubspotBookingSetterAct = filterBookingEvents().length;
-    const hubspotCcSetterAct = filterCcEvents().length;
-    const hubspotPddSetterAct = filterPddEvents().length;
-    if (hubspotBookingSetterAct > 0) totals.bookings = hubspotBookingSetterAct;
-    if (hubspotCcSetterAct > 0) totals.cc = hubspotCcSetterAct;
-    if (hubspotPddSetterAct > 0) totals.pdd = hubspotPddSetterAct;
-    const hubspotOlsSetterAct = filterOlsEvents().length;
-    if (hubspotOlsSetterAct > 0) totals.ols = hubspotOlsSetterAct;
+    totals.bookings = funnelTotal('bookings');
+    totals.cc  = funnelTotal('cc');
+    totals.pdd = funnelTotal('pdd');
+    totals.ols = funnelTotal('ols');
     
     const showPct = totals.bookings ? (totals.cc / totals.bookings * 100) : 0;
     const pddSalePct = totals.pdd ? (totals.sales / totals.pdd * 100) : 0;
@@ -3144,14 +3167,10 @@ function renderSetterShowup() {
     }), { bookings: 0, cc: 0, pdd: 0, sales: 0 });
     
     // Override Bookings, CC, PDD with Hubspot source of truth
-    const hubspotBookingShowup = filterBookingEvents().length;
-    const hubspotCcShowup = filterCcEvents().length;
-    const hubspotPddShowup = filterPddEvents().length;
-    if (hubspotBookingShowup > 0) totals.bookings = hubspotBookingShowup;
-    if (hubspotCcShowup > 0) totals.cc = hubspotCcShowup;
-    if (hubspotPddShowup > 0) totals.pdd = hubspotPddShowup;
-    const hubspotOlsShowup = filterOlsEvents().length;
-    if (hubspotOlsShowup > 0) totals.ols = hubspotOlsShowup;
+    totals.bookings = funnelTotal('bookings');
+    totals.cc  = funnelTotal('cc');
+    totals.pdd = funnelTotal('pdd');
+    totals.ols = funnelTotal('ols');
     
     const overallShow = totals.bookings ? (totals.cc / totals.bookings * 100) : 0;
     const overallPddSale = totals.pdd ? (totals.sales / totals.pdd * 100) : 0;
@@ -3208,14 +3227,10 @@ function renderCloserActivity() {
     }), { bookings: 0, cc: 0, pdd: 0, ols: 0, sales: 0, revenue: 0, collection: 0, collectionPostTax: 0 });
     
     // Override Bookings, CC, PDD with Hubspot source of truth
-    const hubspotBookingCloserAct = filterBookingEvents().length;
-    const hubspotCcCloserAct = filterCcEvents().length;
-    const hubspotPddCloserAct = filterPddEvents().length;
-    if (hubspotBookingCloserAct > 0) totals.bookings = hubspotBookingCloserAct;
-    if (hubspotCcCloserAct > 0) totals.cc = hubspotCcCloserAct;
-    if (hubspotPddCloserAct > 0) totals.pdd = hubspotPddCloserAct;
-    const hubspotOlsCloserAct = filterOlsEvents().length;
-    if (hubspotOlsCloserAct > 0) totals.ols = hubspotOlsCloserAct;
+    totals.bookings = funnelTotal('bookings');
+    totals.cc  = funnelTotal('cc');
+    totals.pdd = funnelTotal('pdd');
+    totals.ols = funnelTotal('ols');
     
     const showPct = totals.bookings ? (totals.cc / totals.bookings * 100) : 0;
     const pddSalePct = totals.pdd ? (totals.sales / totals.pdd * 100) : 0;
@@ -3987,15 +4002,30 @@ const OC_WEEK_COLORS = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
 const OC_WEEK_LABELS = ['1st to 7th', '8th to 14th', '15th to 21st', '22nd to 30th/31st'];
 const OC_START = '2025-08'; // Overall Comparison tab starts here (call tracking began Aug 2025); other tabs are unaffected
 
+// Same funnel rule as every other tab, for one (month, week) bucket:
+// Hubspot events on the dates its tab covers + CRM columns on the dates it doesn't.
+function ocFunnel(stage, eventsArr, ym, week) {
+    const hsDates = (RAW._hsDates && RAW._hsDates[stage]) || new Set();
+    const hs = (eventsArr || []).filter(x => x.ym === ym && x.week === week).length;
+    const rows = (stage === 'ols') ? (RAW.closerDaily || []) : (RAW.setterDaily || []);
+    let crm = 0;
+    for (const r of rows) {
+        if (r.ym !== ym || r.week !== week) continue;
+        if (hsDates.has(r.date)) continue;
+        crm += (r[stage] || 0);
+    }
+    return hs + crm;
+}
+
 // Value of a metric for one (month, week) bucket — uses the SAME data sources as the rest of the dashboard.
 function ocValue(metric, ym, week) {
     const m = x => x.ym === ym && x.week === week;
     switch (metric) {
         case 'calls':      return RAW.setterDaily.filter(m).reduce((a, r) => a + (r.calls || 0), 0);
-        case 'booking':    return RAW._csEvents.filter(m).length;
-        case 'cc':         return RAW._ccEvents.filter(m).length;
-        case 'pds':        return RAW._pdsEvents.filter(m).length;
-        case 'ols':        return RAW._olsEvents.filter(m).length;
+        case 'booking':    return ocFunnel('bookings', RAW._csEvents, ym, week);
+        case 'cc':         return ocFunnel('cc', RAW._ccEvents, ym, week);
+        case 'pds':        return ocFunnel('pdd', RAW._pdsEvents, ym, week);
+        case 'ols':        return ocFunnel('ols', RAW._olsEvents, ym, week);
         case 'units':      return RAW._salesTxns.filter(m).length;
         case 'revenue':    return RAW._salesTxns.filter(m).reduce((a, t) => a + (t.amount || 0), 0) / 100000;
         case 'collection': return RAW._collectionTxns.filter(m).reduce((a, t) => a + (t.amount || 0), 0) / 100000;
