@@ -101,18 +101,22 @@ select.filter-select:focus, input.filter-select:focus { outline: none; border-co
 .kpk-tot{font-size:22px;font-weight:800;color:var(--teal,#0f766e);white-space:nowrap;}
 .kpk-x{cursor:pointer;font-size:24px;color:var(--slate,#64748b);line-height:1;padding:0 6px;border-radius:6px;}
 .kpk-x:hover{background:var(--bg-subtle,#f1f5f9);}
-.kpk-toggle{display:flex;margin:16px 24px 0;border:1px solid var(--border,#e2e8f0);border-radius:9px;overflow:hidden;width:fit-content;}
-.kpk-toggle button{border:none;background:#fff;padding:8px 22px;font-size:13px;font-weight:700;cursor:pointer;color:var(--slate,#64748b);font-family:inherit;}
-.kpk-toggle button.kpk-act{background:var(--navy,#0f172a);color:#fff;}
-.kpk-body{overflow-y:auto;padding:14px 24px 24px;}
-.kpk-body table{width:100%;border-collapse:collapse;font-size:13.5px;}
-.kpk-body th{text-align:left;color:var(--slate,#64748b);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.03em;padding:8px 10px;border-bottom:2px solid var(--border,#e2e8f0);position:sticky;top:0;background:#fff;}
-.kpk-body th.kpk-r,.kpk-body td.kpk-r{text-align:right;}
-.kpk-body td{padding:9px 10px;border-bottom:1px solid #f1f5f9;color:var(--navy,#0f172a);}
-.kpk-body tr:hover td{background:#f8fafc;}
-.kpk-rank{color:#94a3b8;font-size:12px;width:26px;}
-.kpk-bar{height:5px;background:var(--teal,#0f766e);border-radius:3px;margin-top:4px;opacity:.8;}
-.kpk-totrow td{font-weight:800;border-top:2px solid var(--border,#e2e8f0);border-bottom:none;background:#f8fafc;}
+.kpk-toggle{display:flex;margin:16px 24px 4px;border:1px solid var(--border,#e2e8f0);border-radius:9px;overflow:hidden;width:fit-content;flex:0 0 auto;}
+.kpk-toggle button{border:none!important;background:#fff!important;padding:9px 22px!important;font-size:13px!important;font-weight:700!important;cursor:pointer;color:var(--slate,#64748b)!important;font-family:inherit!important;margin:0!important;border-radius:0!important;box-shadow:none!important;line-height:1.2!important;height:auto!important;width:auto!important;letter-spacing:normal!important;text-transform:none!important;}
+.kpk-toggle button.kpk-act{background:var(--navy,#0f172a)!important;color:#fff!important;}
+.kpk-body{overflow-y:auto;padding:8px 24px 24px;}
+.kpk-body table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed;}
+.kpk-body thead th{text-align:left!important;color:var(--slate,#64748b)!important;font-weight:600!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.04em;padding:10px 8px!important;border-bottom:2px solid var(--border,#e2e8f0)!important;position:sticky;top:0;background:#fff!important;vertical-align:middle!important;}
+.kpk-body th.kpk-rankh{width:38px;}
+.kpk-body th.kpk-r,.kpk-body td.kpk-r{text-align:right!important;width:110px;}
+.kpk-body td{padding:11px 8px!important;border-bottom:1px solid #eef2f6!important;color:var(--navy,#0f172a)!important;text-align:left!important;vertical-align:middle!important;background:#fff!important;}
+.kpk-body tr:hover td{background:#f8fafc!important;}
+.kpk-body td.kpk-rank{color:#94a3b8!important;font-size:13px!important;text-align:center!important;font-variant-numeric:tabular-nums;}
+.kpk-name{font-weight:600!important;font-size:14px!important;color:var(--navy,#0f172a)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px;text-align:left!important;}
+.kpk-track{height:6px;background:#eef2f6;border-radius:4px;overflow:hidden;}
+.kpk-fill{height:100%;background:var(--teal,#0f766e);border-radius:4px;opacity:.9;}
+.kpk-val{font-weight:700!important;font-size:14px!important;color:var(--navy,#0f172a)!important;text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.kpk-totrow td{font-weight:800!important;border-top:2px solid var(--border,#e2e8f0)!important;border-bottom:none!important;background:#f8fafc!important;padding-top:13px!important;padding-bottom:13px!important;}
 .kpk-empty{padding:30px;text-align:center;color:var(--slate,#64748b);font-size:14px;}
 .oc-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .oc-pill { padding: 8px 15px; background: #fff; border: 1px solid var(--border-2); border-radius: 20px; cursor: pointer; font-weight: 600; color: var(--slate); font-size: 12.5px; font-family: inherit; transition: all .15s; white-space: nowrap; }
@@ -3009,10 +3013,11 @@ function kpkRender() {
         if (!list.length) { body.innerHTML = '<tr><td colspan="3"><div class="kpk-empty">No data for this selection.</div></td></tr>'; return; }
         const max = Math.abs(list[0][1]) || 1;
         let html = list.map((r, i) =>
-            '<tr><td class="kpk-rank">' + (i + 1) + '</td><td><div style="font-weight:600;">' + kpkEsc(r[0]) +
-            '</div><div class="kpk-bar" style="width:' + Math.max(4, Math.abs(r[1]) / max * 100).toFixed(1) + '%;"></div></td>' +
-            '<td class="kpk-r">' + kpkFmt(r[1], meta.money) + '</td></tr>').join('');
-        html += '<tr class="kpk-totrow"><td></td><td>Total (' + list.length + ')</td><td class="kpk-r">' + kpkFmt(total, meta.money) + '</td></tr>';
+            '<tr><td class="kpk-rank">' + (i + 1) + '</td>' +
+            '<td><div class="kpk-name">' + kpkEsc(r[0]) + '</div>' +
+            '<div class="kpk-track"><div class="kpk-fill" style="width:' + Math.max(3, Math.abs(r[1]) / max * 100).toFixed(1) + '%;"></div></div></td>' +
+            '<td class="kpk-r"><span class="kpk-val">' + kpkFmt(r[1], meta.money) + '</span></td></tr>').join('');
+        html += '<tr class="kpk-totrow"><td></td><td>Total (' + list.length + ')</td><td class="kpk-r"><span class="kpk-val">' + kpkFmt(total, meta.money) + '</span></td></tr>';
         body.innerHTML = html;
     } catch (e) { console.warn('KPI popup render failed (dashboard unaffected):', e); }
 }
@@ -3023,14 +3028,24 @@ function kpkClose() { const ov = document.getElementById('kpkOverlay'); if (ov) 
 // Wire up once (guarded). Delegated click so it survives Overview re-renders.
 (function kpkInit() {
     try {
+        // ONE delegated click handler on document — works no matter when the popup DOM
+        // is added, and survives Overview re-renders. (The previous version attached
+        // handlers to #kpkClose / toggles at load time, before that HTML existed → null.)
         document.addEventListener('click', function (e) {
-            const card = e.target.closest ? e.target.closest('.kpi.kpk-click') : null;
-            if (card && card.dataset && card.dataset.kpk) { e.preventDefault(); kpkOpen(card.dataset.kpk); }
+            const t = e.target;
+            const closest = sel => (t.closest ? t.closest(sel) : null);
+            // open: a clickable KPI card
+            const card = closest('.kpi.kpk-click');
+            if (card && card.dataset && card.dataset.kpk) { e.preventDefault(); kpkOpen(card.dataset.kpk); return; }
+            // close: the X button
+            if (closest('#kpkClose')) { e.preventDefault(); kpkClose(); return; }
+            // toggle: By Setter
+            if (closest('#kpkTgS')) { e.preventDefault(); _kpkView = 'setter'; kpkRender(); return; }
+            // toggle: By Closer
+            if (closest('#kpkTgC')) { e.preventDefault(); _kpkView = 'closer'; kpkRender(); return; }
+            // click on dark backdrop (but not inside the modal) → close
+            if (t.id === 'kpkOverlay') { kpkClose(); return; }
         });
-        const cx = document.getElementById('kpkClose'); if (cx) cx.addEventListener('click', kpkClose);
-        const ov = document.getElementById('kpkOverlay'); if (ov) ov.addEventListener('click', e => { if (e.target === ov) kpkClose(); });
-        const s = document.getElementById('kpkTgS'); if (s) s.addEventListener('click', () => { _kpkView = 'setter'; kpkRender(); });
-        const c = document.getElementById('kpkTgC'); if (c) c.addEventListener('click', () => { _kpkView = 'closer'; kpkRender(); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') kpkClose(); });
     } catch (e) { console.warn('KPI popup init failed (dashboard unaffected):', e); }
 })();
@@ -4834,7 +4849,7 @@ window.resetFilters = resetFilters;
       <div class="kpk-x" id="kpkClose">&times;</div>
     </div>
     <div class="kpk-toggle"><button id="kpkTgS" class="kpk-act">By Setter</button><button id="kpkTgC">By Closer</button></div>
-    <div class="kpk-body"><table><thead><tr><th class="kpk-rank"></th><th>Name</th><th class="kpk-r" id="kpkColHdr">Value</th></tr></thead><tbody id="kpkRows"></tbody></table></div>
+    <div class="kpk-body"><table><thead><tr><th class="kpk-rankh"></th><th>Name</th><th class="kpk-r" id="kpkColHdr">Value</th></tr></thead><tbody id="kpkRows"></tbody></table></div>
   </div>
 </div>
 </body>
