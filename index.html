@@ -87,6 +87,33 @@ select.filter-select:focus, input.filter-select:focus { outline: none; border-co
 .tab { padding: 9px 15px; background: transparent; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: var(--slate); font-size: 12px; white-space: nowrap; transition: all 0.15s; font-family: inherit; }
 .tab:hover { background: var(--bg); color: var(--navy); }
 .tab.active { background: var(--navy); color: white; }
+/* KPI drill-down popup (additive feature; kpk- prefix avoids any clash) */
+.kpi.kpk-click{cursor:pointer;transition:box-shadow .15s,transform .15s,border-color .15s;}
+.kpi.kpk-click:hover{border-color:var(--teal,#0f766e);box-shadow:0 6px 18px rgba(15,118,110,.14);transform:translateY(-2px);}
+.kpk-badge{position:absolute;top:10px;right:12px;font-size:12px;opacity:.3;}
+.kpi.kpk-click{position:relative;}
+.kpk-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:20px;}
+.kpk-overlay.kpk-on{display:flex;}
+.kpk-modal{background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:86vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.32);}
+.kpk-head{padding:20px 24px;border-bottom:1px solid var(--border,#e2e8f0);display:flex;justify-content:space-between;align-items:flex-start;gap:14px;}
+.kpk-head .kpk-t{font-size:19px;font-weight:800;color:var(--navy,#0f172a);}
+.kpk-head .kpk-s{font-size:13px;color:var(--slate,#64748b);margin-top:2px;}
+.kpk-tot{font-size:22px;font-weight:800;color:var(--teal,#0f766e);white-space:nowrap;}
+.kpk-x{cursor:pointer;font-size:24px;color:var(--slate,#64748b);line-height:1;padding:0 6px;border-radius:6px;}
+.kpk-x:hover{background:var(--bg-subtle,#f1f5f9);}
+.kpk-toggle{display:flex;margin:16px 24px 0;border:1px solid var(--border,#e2e8f0);border-radius:9px;overflow:hidden;width:fit-content;}
+.kpk-toggle button{border:none;background:#fff;padding:8px 22px;font-size:13px;font-weight:700;cursor:pointer;color:var(--slate,#64748b);font-family:inherit;}
+.kpk-toggle button.kpk-act{background:var(--navy,#0f172a);color:#fff;}
+.kpk-body{overflow-y:auto;padding:14px 24px 24px;}
+.kpk-body table{width:100%;border-collapse:collapse;font-size:13.5px;}
+.kpk-body th{text-align:left;color:var(--slate,#64748b);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.03em;padding:8px 10px;border-bottom:2px solid var(--border,#e2e8f0);position:sticky;top:0;background:#fff;}
+.kpk-body th.kpk-r,.kpk-body td.kpk-r{text-align:right;}
+.kpk-body td{padding:9px 10px;border-bottom:1px solid #f1f5f9;color:var(--navy,#0f172a);}
+.kpk-body tr:hover td{background:#f8fafc;}
+.kpk-rank{color:#94a3b8;font-size:12px;width:26px;}
+.kpk-bar{height:5px;background:var(--teal,#0f766e);border-radius:3px;margin-top:4px;opacity:.8;}
+.kpk-totrow td{font-weight:800;border-top:2px solid var(--border,#e2e8f0);border-bottom:none;background:#f8fafc;}
+.kpk-empty{padding:30px;text-align:center;color:var(--slate,#64748b);font-size:14px;}
 .oc-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .oc-pill { padding: 8px 15px; background: #fff; border: 1px solid var(--border-2); border-radius: 20px; cursor: pointer; font-weight: 600; color: var(--slate); font-size: 12.5px; font-family: inherit; transition: all .15s; white-space: nowrap; }
 .oc-pill:hover { border-color: var(--navy); color: var(--navy); }
@@ -2855,11 +2882,11 @@ function renderOverview() {
     const callsAch = teamCallsTgt ? (teamCalls / teamCallsTgt * 100) : 0;
     
     document.getElementById('overviewKPI').innerHTML = `
-        <div class="kpi"><div class="kpi-label">Sales</div><div class="kpi-value">${fmt.num(txnCount)}</div><div class="kpi-sub">Transactions in period${cancelSub}</div></div>
-        <div class="kpi"><div class="kpi-label">Revenue</div><div class="kpi-value">${fmt.cur(totalRevenue)}</div><div class="kpi-sub">Final Payable</div></div>
-        <div class="kpi"><div class="kpi-label">Cash-In</div><div class="kpi-value">${fmt.cur(totalCashIn)}</div><div class="kpi-sub">Amount Received</div></div>
-        <div class="kpi"><div class="kpi-label">Collections</div><div class="kpi-value">${fmt.cur(totalColl)}</div><div class="kpi-sub">All payments received</div></div>
-        <div class="kpi"><div class="kpi-label">Collection (excl. GST)</div><div class="kpi-value">${fmt.cur(totalCollPostTax)}</div><div class="kpi-sub">Post tax amount</div></div>
+        <div class="kpi kpk-click" data-kpk="sales"><span class="kpk-badge">⤢</span><div class="kpi-label">Sales</div><div class="kpi-value">${fmt.num(txnCount)}</div><div class="kpi-sub">Transactions in period${cancelSub}</div></div>
+        <div class="kpi kpk-click" data-kpk="revenue"><span class="kpk-badge">⤢</span><div class="kpi-label">Revenue</div><div class="kpi-value">${fmt.cur(totalRevenue)}</div><div class="kpi-sub">Final Payable</div></div>
+        <div class="kpi kpk-click" data-kpk="cash"><span class="kpk-badge">⤢</span><div class="kpi-label">Cash-In</div><div class="kpi-value">${fmt.cur(totalCashIn)}</div><div class="kpi-sub">Amount Received</div></div>
+        <div class="kpi kpk-click" data-kpk="collection"><span class="kpk-badge">⤢</span><div class="kpi-label">Collections</div><div class="kpi-value">${fmt.cur(totalColl)}</div><div class="kpi-sub">All payments received</div></div>
+        <div class="kpi kpk-click" data-kpk="collx"><span class="kpk-badge">⤢</span><div class="kpi-label">Collection (excl. GST)</div><div class="kpi-value">${fmt.cur(totalCollPostTax)}</div><div class="kpi-sub">Post tax amount</div></div>
         <div class="kpi"><div class="kpi-label">Total Calls</div><div class="kpi-value">${fmt.num(teamCalls)}</div><div class="kpi-sub">${callsAch.toFixed(0)}% of target · ${connPct.toFixed(1)}% connection</div></div>
         <div class="kpi"><div class="kpi-label">Bookings</div><div class="kpi-value">${fmt.num(teamBooking)}</div><div class="kpi-sub">SQL created</div></div>
         <div class="kpi"><div class="kpi-label">CC (Show-up)</div><div class="kpi-value">${fmt.num(teamCC)}</div><div class="kpi-sub">${showPct.toFixed(1)}% show rate</div></div>
@@ -2916,6 +2943,97 @@ function renderOverview() {
         }
     });
 }
+
+// ============================================================
+// KPI DRILL-DOWN POPUP (additive feature — cannot affect any dashboard number)
+// Reads the SAME filtered transactions the Overview already uses, and groups them
+// by setter / closer. Wrapped in try/catch so a failure can never break the page.
+// ============================================================
+const KPK_META = {
+    sales:      { label: 'Sales',                 money: false },
+    revenue:    { label: 'Revenue',               money: true  },
+    cash:       { label: 'Cash-In',               money: true  },
+    collection: { label: 'Collections',           money: true  },
+    collx:      { label: 'Collection (excl. GST)', money: true  }
+};
+let _kpkKey = 'sales', _kpkView = 'setter';
+
+function kpkMoney(v) {
+    v = Math.round(v);
+    if (Math.abs(v) >= 1e7) return '₹' + (v / 1e7).toFixed(2) + 'Cr';
+    if (Math.abs(v) >= 1e5) return '₹' + (v / 1e5).toFixed(1) + 'L';
+    return '₹' + v.toLocaleString('en-IN');
+}
+function kpkFmt(v, money) { return money ? kpkMoney(v) : Math.round(v).toLocaleString('en-IN'); }
+
+// Build {setter:[[name,value]...], closer:[[name,value]...]} for a metric, from the CURRENT filter.
+function kpkBreakdown(key) {
+    const bySetter = {}, byCloser = {};
+    const addTo = (map, name, val) => { const n = (name || '').trim() || '(unassigned)'; map[n] = (map[n] || 0) + val; };
+    if (key === 'collection' || key === 'collx') {
+        const rows = filterCollectionsTxns();
+        for (const c of rows) {
+            const val = key === 'collx' ? (c.amountPostTax || 0) : (c.amount || 0);
+            if (val === 0) continue;
+            addTo(bySetter, c.setter, val);
+            addTo(byCloser, c.counsellor || c.closer, val);
+        }
+    } else {
+        const rows = filterSalesTxns();
+        for (const t of rows) {
+            const val = key === 'sales' ? 1 : (key === 'revenue' ? (t.amount || 0) : (t.cashIn || 0));
+            addTo(bySetter, t.setter, val);
+            addTo(byCloser, t.closer, val);
+        }
+    }
+    const sortList = obj => Object.entries(obj).filter(e => Math.abs(e[1]) > 0.0001).sort((a, b) => b[1] - a[1]);
+    return { setter: sortList(bySetter), closer: sortList(byCloser) };
+}
+
+function kpkRender() {
+    try {
+        const meta = KPK_META[_kpkKey]; if (!meta) return;
+        const bd = kpkBreakdown(_kpkKey);
+        const list = bd[_kpkView] || [];
+        let periodLabel;
+        try { periodLabel = (typeof currentFilterLabel === 'function') ? currentFilterLabel() : (state.period === 'all' ? 'All Periods' : ymLabel(state.period)); }
+        catch (e) { periodLabel = ''; }
+        document.getElementById('kpkTitle').textContent = meta.label + ' — by ' + (_kpkView === 'setter' ? 'Setter' : 'Closer');
+        document.getElementById('kpkSub').textContent = periodLabel + ' · ' + list.length + ' ' + (_kpkView === 'setter' ? 'setters' : 'closers');
+        const total = list.reduce((a, r) => a + r[1], 0);
+        document.getElementById('kpkTot').textContent = kpkFmt(total, meta.money);
+        document.getElementById('kpkColHdr').textContent = meta.money ? 'Amount' : meta.label;
+        document.getElementById('kpkTgS').classList.toggle('kpk-act', _kpkView === 'setter');
+        document.getElementById('kpkTgC').classList.toggle('kpk-act', _kpkView === 'closer');
+        const body = document.getElementById('kpkRows');
+        if (!list.length) { body.innerHTML = '<tr><td colspan="3"><div class="kpk-empty">No data for this selection.</div></td></tr>'; return; }
+        const max = Math.abs(list[0][1]) || 1;
+        let html = list.map((r, i) =>
+            '<tr><td class="kpk-rank">' + (i + 1) + '</td><td><div style="font-weight:600;">' + kpkEsc(r[0]) +
+            '</div><div class="kpk-bar" style="width:' + Math.max(4, Math.abs(r[1]) / max * 100).toFixed(1) + '%;"></div></td>' +
+            '<td class="kpk-r">' + kpkFmt(r[1], meta.money) + '</td></tr>').join('');
+        html += '<tr class="kpk-totrow"><td></td><td>Total (' + list.length + ')</td><td class="kpk-r">' + kpkFmt(total, meta.money) + '</td></tr>';
+        body.innerHTML = html;
+    } catch (e) { console.warn('KPI popup render failed (dashboard unaffected):', e); }
+}
+function kpkEsc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function kpkOpen(key) { _kpkKey = key; _kpkView = 'setter'; const ov = document.getElementById('kpkOverlay'); if (ov) { kpkRender(); ov.classList.add('kpk-on'); } }
+function kpkClose() { const ov = document.getElementById('kpkOverlay'); if (ov) ov.classList.remove('kpk-on'); }
+
+// Wire up once (guarded). Delegated click so it survives Overview re-renders.
+(function kpkInit() {
+    try {
+        document.addEventListener('click', function (e) {
+            const card = e.target.closest ? e.target.closest('.kpi.kpk-click') : null;
+            if (card && card.dataset && card.dataset.kpk) { e.preventDefault(); kpkOpen(card.dataset.kpk); }
+        });
+        const cx = document.getElementById('kpkClose'); if (cx) cx.addEventListener('click', kpkClose);
+        const ov = document.getElementById('kpkOverlay'); if (ov) ov.addEventListener('click', e => { if (e.target === ov) kpkClose(); });
+        const s = document.getElementById('kpkTgS'); if (s) s.addEventListener('click', () => { _kpkView = 'setter'; kpkRender(); });
+        const c = document.getElementById('kpkTgC'); if (c) c.addEventListener('click', () => { _kpkView = 'closer'; kpkRender(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') kpkClose(); });
+    } catch (e) { console.warn('KPI popup init failed (dashboard unaffected):', e); }
+})();
 
 // ============================================================
 // RENDER: DAILY BOOKING vs PDD
@@ -4707,5 +4825,17 @@ function resetFilters() {
 
 window.resetFilters = resetFilters;
 </script>
+<!-- KPI drill-down popup (additive) -->
+<div class="kpk-overlay" id="kpkOverlay">
+  <div class="kpk-modal">
+    <div class="kpk-head">
+      <div><div class="kpk-t" id="kpkTitle"></div><div class="kpk-s" id="kpkSub"></div></div>
+      <div style="text-align:right;"><div class="kpk-tot" id="kpkTot"></div><div class="kpk-s">total</div></div>
+      <div class="kpk-x" id="kpkClose">&times;</div>
+    </div>
+    <div class="kpk-toggle"><button id="kpkTgS" class="kpk-act">By Setter</button><button id="kpkTgC">By Closer</button></div>
+    <div class="kpk-body"><table><thead><tr><th class="kpk-rank"></th><th>Name</th><th class="kpk-r" id="kpkColHdr">Value</th></tr></thead><tbody id="kpkRows"></tbody></table></div>
+  </div>
+</div>
 </body>
 </html>
