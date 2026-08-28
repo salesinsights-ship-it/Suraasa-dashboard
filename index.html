@@ -1372,7 +1372,7 @@ function parseSetterCrm(rows, validTlsSet) {
         const dt = parseDate(r[1]);
         if (!dt) continue;
         const setter = cleanName(r[2]);
-        const tl = cleanName(r[17]);
+        const tl = cleanName(r[18]);   // FIXED: col 18 = "TL". Col 17 is "PDD:Sale" (a number).
         if (!setter || !tl) continue;
         if (!setterRecords[setter]) setterRecords[setter] = [];
         setterRecords[setter].push({ date: dt, tl });
@@ -1452,14 +1452,20 @@ function parseCallVolume(rows) {
         const r = rows[i] || [];
         const dt = parseDate(r[0]);
         if (!dt) continue;
-        const cpctRaw = num(r[5]);
+        // FIXED: column positions now match the sheet's actual 12-column layout.
+        // A=0 Date, B=1 Call Volume Actual, C=2 Connected Calls, D=3 Total Talktime (Mins),
+        // E=4 Avg Calls/Day, F=5 Active Setters, G=6 SQL, H=7 SQL Target,
+        // I=8 Differences, J=9 SQL/Calls, K=10 SQL/PDD, L=11 PDD.
+        // There is no call-target and no PDD-target column in this tab, so those stay 0.
+        const cvCalls = Math.round(num(r[1]));
+        const cvConn  = Math.round(num(r[2]));
         map[dt.iso] = {
-            calls: Math.round(num(r[1])), tgt: Math.round(num(r[2])),
-            conn: Math.round(num(r[4])),
-            cpct: cpctRaw < 1 ? Math.round(cpctRaw * 1000) / 10 : Math.round(cpctRaw * 10) / 10,
-            tt: Math.round(num(r[6])), active: Math.round(num(r[8])),
-            sql: Math.round(num(r[9])), sqlTgt: Math.round(num(r[10])),
-            pdd: Math.round(num(r[14])), pddTgt: Math.round(num(r[15]))
+            calls: cvCalls, tgt: 0,
+            conn: cvConn,
+            cpct: cvCalls ? Math.round(cvConn / cvCalls * 1000) / 10 : 0,
+            tt: Math.round(num(r[3])), active: Math.round(num(r[5])),
+            sql: Math.round(num(r[6])), sqlTgt: Math.round(num(r[7])),
+            pdd: Math.round(num(r[11])), pddTgt: 0
         };
     }
     return map;
