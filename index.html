@@ -920,7 +920,7 @@ const ACTIVE_CLOSERS = [
     'Priyo Barik', 'Riddhi Sinha', 'Rishabh Jadon', 'Rohit Digari',
     'Vipul Jain', 'Bhaavya Jain', 'Rhythm .',
     'Jan Brenjo Lupo', 'Sakshi Dev', 'Ananya Jaiswal', 'Preetpal Singh',
-    'Sheetal Singh', 'Sarthak Singh'
+    'Sheetal Singh', 'Sarthak Singh', 'Yashika Agarwal'
 ];
 const ACTIVE_CLOSERS_SET = new Set(ACTIVE_CLOSERS);
 
@@ -928,7 +928,7 @@ const ACTIVE_CLOSERS_SET = new Set(ACTIVE_CLOSERS);
 const TL_TO_CLOSERS = {
     // Note: Shrey Goel, Vaibhav Bohra and Bhumika Chauhan have left the company, but their
     // past bookings/CC/PDS/OLS/sales still belong to the team they worked under.
-    "Rishabh Jadon": ["Akash Sehta", "Aniket Jindal", "Garima Lohani", "Jan Brenjo Lupo", "Priyo Barik", "Rishabh Jadon", "Rohit Digari", "Sakshi Dev", "Sheetal Singh", "Sarthak Singh", "Vipul Jain", "Shrey Goel"],
+    "Rishabh Jadon": ["Akash Sehta", "Aniket Jindal", "Garima Lohani", "Jan Brenjo Lupo", "Priyo Barik", "Rishabh Jadon", "Rohit Digari", "Sakshi Dev", "Sheetal Singh", "Sarthak Singh", "Vipul Jain", "Yashika Agarwal", "Shrey Goel"],
     "Muskan Dua": ["Ananya Jaiswal", "Bhaavya Jain", "Muskan Dua", "Preetpal Singh", "Rhythm .", "Riddhi Sinha", "Vaibhav Bohra", "Bhumika Chauhan"]
 };
 
@@ -1446,26 +1446,41 @@ function parseCloserCrm(rows, closersSet) {
 function parseCallVolume(rows) {
     const headerIdx = findHeaderRow(rows, ['date', 'call volume']);
     if (headerIdx < 0) return {};
-    
+
+    // FIXED 26-Oct-2026: now resolves columns BY HEADER NAME, not by position.
+    // A "Day" column was inserted at index 1 in Oct-2026, which silently shifted every
+    // hardcoded index and left the Overview trend chart with zero plottable points.
+    // Header lookup makes this tab immune to further column insertions/reordering.
+    // There is still no call-target and no PDD-target column, so those stay 0.
+    const header = rows[headerIdx].map(h => String(h || '').trim().toLowerCase());
+    const exact = n => header.findIndex(h => h === n);
+    const has   = n => header.findIndex(h => h.includes(n));
+    const colDate   = exact('date') >= 0 ? exact('date') : has('date');
+    const colCalls  = has('call volume');
+    const colConn   = exact('connected calls') >= 0 ? exact('connected calls') : has('connected');
+    const colTt     = has('talktime');
+    const colActive = has('active setter');
+    const colSql    = exact('sql');          // must not match "sql target" / "sql/calls" / "sql/pdd"
+    const colSqlTgt = exact('sql target');
+    const colPdd    = exact('pdd');          // must not match "sql/pdd"
+
     const map = {};
     for (let i = headerIdx + 1; i < rows.length; i++) {
         const r = rows[i] || [];
-        const dt = parseDate(r[0]);
+        const dt = parseDate(colDate >= 0 ? r[colDate] : r[0]);
         if (!dt) continue;
-        // FIXED: column positions now match the sheet's actual 12-column layout.
-        // A=0 Date, B=1 Call Volume Actual, C=2 Connected Calls, D=3 Total Talktime (Mins),
-        // E=4 Avg Calls/Day, F=5 Active Setters, G=6 SQL, H=7 SQL Target,
-        // I=8 Differences, J=9 SQL/Calls, K=10 SQL/PDD, L=11 PDD.
-        // There is no call-target and no PDD-target column in this tab, so those stay 0.
-        const cvCalls = Math.round(num(r[1]));
-        const cvConn  = Math.round(num(r[2]));
+        const cvCalls = colCalls  >= 0 ? Math.round(num(r[colCalls])) : 0;
+        const cvConn  = colConn   >= 0 ? Math.round(num(r[colConn]))  : 0;
         map[dt.iso] = {
             calls: cvCalls, tgt: 0,
             conn: cvConn,
             cpct: cvCalls ? Math.round(cvConn / cvCalls * 1000) / 10 : 0,
-            tt: Math.round(num(r[3])), active: Math.round(num(r[5])),
-            sql: Math.round(num(r[6])), sqlTgt: Math.round(num(r[7])),
-            pdd: Math.round(num(r[11])), pddTgt: 0
+            tt:     colTt     >= 0 ? Math.round(num(r[colTt]))     : 0,
+            active: colActive >= 0 ? Math.round(num(r[colActive])) : 0,
+            sql:    colSql    >= 0 ? Math.round(num(r[colSql]))    : 0,
+            sqlTgt: colSqlTgt >= 0 ? Math.round(num(r[colSqlTgt])) : 0,
+            pdd:    colPdd    >= 0 ? Math.round(num(r[colPdd]))    : 0,
+            pddTgt: 0
         };
     }
     return map;
