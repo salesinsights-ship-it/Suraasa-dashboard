@@ -1000,8 +1000,82 @@ const SETTER_TL_OVERRIDE = {
     // column currently reads "Muskan Dua" for both; the roster places them
     // under Rishabh Jadon, and the override takes precedence over the Sheet.
     'Trivikram Gupta': 'Rishabh Jadon',
-    'Vrinda Kapur': 'Rishabh Jadon'
+    'Vrinda Kapur': 'Rishabh Jadon',
+    // Added 12-Dec-2026 per Sales Ops. The Sheet marks people who have left as "Exit"
+    // on EVERY row, which used to drop all their past calls. These TLs keep their
+    // history with the team they worked in. Anyone not listed here whose Sheet TL is
+    // not Muskan/Rishabh still counts in company totals, under "All TLs" only.
+    'Indraneel Chakraborty': 'Rishabh Jadon',
+    'Sagar Kumar': 'Rishabh Jadon',
+    'Suprina Anthony': 'Rishabh Jadon',
+    'Harsh Keswani': 'Rishabh Jadon',
+    'Khushboo Kesarwani': 'Muskan Dua',
+    'Sneha Das': 'Rishabh Jadon',
+    'Rajat .': 'Rishabh Jadon',
+    'Syed Mustafa Ali': 'Rishabh Jadon',
+    'Sudhanshu Srivastava': 'Rishabh Jadon',
+    'Shubhi Srivastava': 'Rishabh Jadon',
+    'Tanya Raj': 'Rishabh Jadon',
+    'Adwait Tripathi': 'Rishabh Jadon',
+    'Kanak Bisht': 'Rishabh Jadon',
+    'Nishu Gupta': 'Muskan Dua',
+    'Arham Usmani': 'Rishabh Jadon',
+    'Vaishnavi Pote': 'Rishabh Jadon',
+    // Roster given by Sales Ops in Oct-2026
+    'Saksham Singhal': 'Muskan Dua',
+    'Khushi Gupta': 'Rishabh Jadon',
+    'Ayush Pal': 'Rishabh Jadon',
+    // Same team as their closer role (TL_TO_CLOSERS)
+    'Vaibhav Bohra': 'Muskan Dua',
+    'Bhumika Chauhan': 'Muskan Dua',
+    'Shrey Goel': 'Rishabh Jadon',
+    // People whose Setter CRM rows carry only an email (see SETTER_EMAIL_NAMES)
+    'Yashika Agarwal': 'Rishabh Jadon',
+    'Riddhi Sinha': 'Muskan Dua',      // her setter rows are Apr–Aug 2026, Muskan Dua's team
+    'Muskan Dua': 'Muskan Dua',
+    'Jan Brenjo Lupo': 'Rishabh Jadon',
+    'Garima Lohani': 'Rishabh Jadon',
+    'Akash Sehta': 'Rishabh Jadon',
+    'Rishabh Jadon': 'Rishabh Jadon'
 };
+
+// Setter CRM rows where Name (col C) is blank: the person is identified only by the
+// email inside the Key column (col A, "YYYY-MM-DD | email"). Map email → name.
+// An email not listed here still counts (under All TLs), shown by its email address.
+const SETTER_EMAIL_NAMES = {
+    'yashika.agarwal@suraasa.com': 'Yashika Agarwal',
+    'riddhi.sinha@suraasa.com': 'Riddhi Sinha',
+    'muskan.dua@suraasa.com': 'Muskan Dua',
+    'jan@suraasa.com': 'Jan Brenjo Lupo',
+    'garima.lohani@suraasa.com': 'Garima Lohani',
+    'akash.sehta@suraasa.com': 'Akash Sehta',
+    'rishabh.jadon@suraasa.com': 'Rishabh Jadon',
+    // No TL (company totals / All TLs only)
+    'aditya.verma@suraasa.com': 'Aditya Verma',
+    'anshika@suraasa.com': 'Anshika Anshika',
+    'rishabh.bhogra@suraasa.com': 'Rishabh Bhogra',
+    'mohit.awasthi@suraasa.com': 'Mohit Awasthi',
+    'manish@suraasa.com': 'Manish Pandey',
+    'khushal.kumar@suraasa.com': 'Khushal Kumar',
+    'somesh.sahoo@suraasa.com': 'Somesh Sahoo',
+    'shweta.singh@suraasa.com': 'Shweta Singh',
+    'neeraj.jha@suraasa.com': 'Neeraj Jha'
+};
+
+function setterNameFromRow(r) {
+    const n = cleanName(r[2]);
+    if (n) return n;
+    const m = String(r[0] || '').toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z]+)+/);
+    if (!m) return '';
+    return SETTER_EMAIL_NAMES[m[0]] || m[0];
+}
+
+// A person is shown for a period only if they did something in it
+// (calls, bookings, CC, PDD, OLS, a sale or a collection).
+function hasActivity(p) {
+    return !!(p.calls || p.answered || p.talkmins || p.bookings || p.cc || p.pdd || p.ols ||
+              p.sales || p.revenue || p.cashIn || p.collection);
+}
 
 let CONFIG = null;
 let RAW = null;
@@ -1376,9 +1450,9 @@ function parseSetterCrm(rows, validTlsSet) {
         const r = rows[i] || [];
         const dt = parseDate(r[1]);
         if (!dt) continue;
-        const setter = cleanName(r[2]);
+        const setter = setterNameFromRow(r);
         const tl = cleanName(r[18]);   // FIXED: col 18 = "TL". Col 17 is "PDD:Sale" (a number).
-        if (!setter || !tl) continue;
+        if (!setter) continue;
         if (!setterRecords[setter]) setterRecords[setter] = [];
         setterRecords[setter].push({ date: dt, tl });
     }
@@ -1392,7 +1466,8 @@ function parseSetterCrm(rows, validTlsSet) {
         } else {
             recs.sort((a, b) => a.date.iso.localeCompare(b.date.iso));
             const latestTl = recs[recs.length - 1].tl;
-            if (validTlsSet.has(latestTl)) setterTlMap[setter] = latestTl;
+            // Not Muskan/Rishabh (e.g. "Exit" or blank): still counted, under All TLs only
+            setterTlMap[setter] = validTlsSet.has(latestTl) ? latestTl : '';
         }
     }
     
@@ -1402,7 +1477,7 @@ function parseSetterCrm(rows, validTlsSet) {
         const r = rows[i] || [];
         const dt = parseDate(r[1]);
         if (!dt) continue;
-        const setter = cleanName(r[2]);
+        const setter = setterNameFromRow(r);
         if (!(setter in setterTlMap)) continue;
         
         records.push({
@@ -2032,7 +2107,7 @@ async function loadLiveData(silent) {
                 latestDate: salesTxns.length ? salesTxns.reduce((max, t) => t.date > max ? t.date : max, salesTxns[0].date) : null,
                 activeSetters: setters.length,
                 activeClosers: closers.length,
-                activeTLs: [...new Set(setters.map(s => s.tl))].sort()
+                activeTLs: [...new Set(setters.map(s => s.tl))].filter(Boolean).sort()
             }
         };
         
@@ -2454,6 +2529,16 @@ function aggregateByCloser(records, salesTxns, collTxns) {
             revenue: 0, cashIn: 0, collection: 0, collectionPostTax: 0
         };
     }
+    const ensure = (name) => {
+        if (name && !map[name]) map[name] = {
+            name, tl: '', records: 0,
+            bookings: 0, cc: 0, pdd: 0, ols: 0, sales: 0,
+            revenue: 0, cashIn: 0, collection: 0, collectionPostTax: 0
+        };
+    };
+    for (const r of records) ensure(r.closer);
+    for (const t of salesTxns) ensure(t.closer);
+    for (const t of collTxns) ensure(t.counsellor);
     for (const r of records) {
         if (!map[r.closer]) continue;
         const c = map[r.closer];
@@ -2499,6 +2584,7 @@ function switchTab(name) {
 }
 
 function renderPanel(name) {
+    try { cascadeDropdowns(); } catch (e) { console.error('cascadeDropdowns error:', e); }
     try {
         if (name === 'overview') renderOverview();
         else if (name === 'daily') renderDailyBookings();
@@ -3207,7 +3293,7 @@ function renderSetterActivity() {
     const records = filterSetterDaily();
     const salesTxns = filterSalesTxns();
     const collTxns = filterCollectionsTxns();
-    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(s => s.records > 0);
+    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(hasActivity);
     setters.sort((a, b) => b.sales - a.sales);
     
     document.getElementById('setterActivityMeta').textContent = setters.length + ' setters · ' + periodLabel();
@@ -3317,7 +3403,7 @@ function renderSetterShowup() {
     const records = filterSetterDaily();
     const salesTxns = filterSalesTxns();
     const collTxns = filterCollectionsTxns();
-    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(s => s.records > 0);
+    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(hasActivity);
     setters.sort((a, b) => b.showPct - a.showPct);
     
     const totals = setters.reduce((a, s) => ({
@@ -3375,7 +3461,7 @@ function renderCloserActivity() {
     const records = filterCloserDaily();
     const salesTxns = filterSalesTxns();
     const collTxns = filterCollectionsTxns();
-    const closers = aggregateByCloser(records, salesTxns, collTxns).filter(c => c.records > 0 || c.sales > 0);
+    const closers = aggregateByCloser(records, salesTxns, collTxns).filter(hasActivity);
     closers.sort((a, b) => b.sales - a.sales);
     
     const totals = closers.reduce((a, c) => ({
@@ -4330,7 +4416,7 @@ function renderKPI() {
     const records = filterSetterDaily();
     const salesTxns = filterSalesTxns();
     const collTxns = filterCollectionsTxns();
-    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(s => s.records > 0);
+    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(hasActivity);
     const totalSetters = setters.length;
     const aboveTargetShow = setters.filter(s => s.showPct >= 65).length;
     const aboveTargetPdd = setters.filter(s => s.pddSaleRatio > 0 && s.pddSaleRatio <= 4).length;
@@ -4400,8 +4486,8 @@ function renderInsights() {
     const records = filterSetterDaily();
     const salesTxns = filterSalesTxns();
     const collTxns = filterCollectionsTxns();
-    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(s => s.records > 0);
-    const closers = aggregateByCloser(filterCloserDaily(), filterSalesTxns(), filterCollectionsTxns()).filter(c => c.records > 0 || c.sales > 0);
+    const setters = aggregateBySetter(records, salesTxns, collTxns).filter(hasActivity);
+    const closers = aggregateByCloser(filterCloserDaily(), filterSalesTxns(), filterCollectionsTxns()).filter(hasActivity);
     
     const insights = [];
     const periodTxt = periodLabel();
@@ -4621,13 +4707,17 @@ function cascadeDropdowns() {
     const currentCloser = state.closer;
     
     // Determine which setters/closers are valid for the current TL
+    // Dynamic: only people with activity in the selected period / week / date range / TL
     let validSetters, validClosers;
-    if (state.tl === 'all') {
-        validSetters = [...RAW.setters].sort((a, b) => a.name.localeCompare(b.name));
-        validClosers = [...ACTIVE_CLOSERS].sort();
-    } else {
-        validSetters = RAW.setters.filter(s => s.tl === state.tl).sort((a, b) => a.name.localeCompare(b.name));
-        validClosers = (TL_TO_CLOSERS[state.tl] || []).slice().sort();
+    state.setter = 'all'; state.closer = 'all';
+    try {
+        const sTx = filterSalesTxns(), cTx = filterCollectionsTxns();
+        validSetters = aggregateBySetter(filterSetterDaily(), sTx, cTx).filter(hasActivity)
+            .map(s => ({ name: s.name, tl: s.tl })).sort((a, b) => a.name.localeCompare(b.name));
+        validClosers = aggregateByCloser(filterCloserDaily(), sTx, cTx).filter(hasActivity)
+            .map(c => c.name).sort();
+    } finally {
+        state.setter = currentSetter; state.closer = currentCloser;
     }
     
     // Rebuild setter dropdown
@@ -4635,7 +4725,7 @@ function cascadeDropdowns() {
     validSetters.forEach(s => {
         const o = document.createElement('option');
         o.value = s.name;
-        o.textContent = s.name + ' (' + s.tl + ')';
+        o.textContent = s.name + ' (' + (s.tl || 'no TL') + ')';
         setterSel.appendChild(o);
     });
     
